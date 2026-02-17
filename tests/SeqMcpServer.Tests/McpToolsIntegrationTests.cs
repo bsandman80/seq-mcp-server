@@ -14,7 +14,7 @@ public class McpToolsIntegrationTests : IAsyncLifetime
     private IContainer? _seqContainer;
     private string? _seqUrl;
     private IHost? _mcpServerHost;
-    private IMcpClient? _mcpClient;
+    private McpClient? _mcpClient;
 
     public async Task InitializeAsync()
     {
@@ -117,7 +117,7 @@ public class McpToolsIntegrationTests : IAsyncLifetime
             }
         });
         
-        _mcpClient = await McpClientFactory.CreateAsync(clientTransport);
+        _mcpClient = await McpClient.CreateAsync(clientTransport);
     }
 
     public async Task DisposeAsync()

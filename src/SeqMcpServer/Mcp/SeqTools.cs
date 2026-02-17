@@ -13,6 +13,14 @@ namespace SeqMcpServer.Mcp;
 [McpServerToolType]
 public static class SeqTools
 {
+    private const int MaxFilterLength = 2000;
+
+    private static void ValidateFilter(string? filter)
+    {
+        if (filter is not null && filter.Length > MaxFilterLength)
+            throw new ArgumentException($"Filter expression exceeds maximum length of {MaxFilterLength} characters.");
+    }
+
     /// <summary>
     /// Search historical events in Seq with the specified filter.
     /// </summary>
@@ -30,6 +38,8 @@ public static class SeqTools
         string? workspace = null,
         CancellationToken ct = default)
     {
+        ValidateFilter(filter);
+
         try
         {
             var conn = fac.Create(workspace);
@@ -79,36 +89,32 @@ public static class SeqTools
         string? workspace = null,
         CancellationToken ct = default)
     {
+        ValidateFilter(filter);
+
+        var conn = fac.Create(workspace);
+        var events = new List<EventEntity>();
+
         try
         {
-            var conn = fac.Create(workspace);
-            var events = new List<EventEntity>();
-            
             using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             using var combinedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
-            
+
             await foreach (var evt in conn.Events.StreamAsync(
                 unsavedSignal: null,
                 signal: null,
                 filter: filter ?? string.Empty,
-                cancellationToken: ct).WithCancellation(combinedCts.Token))
+                cancellationToken: combinedCts.Token).WithCancellation(combinedCts.Token))
             {
                 events.Add(evt);
                 if (events.Count >= count) break;
             }
-            
-            return events;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            // Return what we have on timeout/cancellation
-            return [];
+            // Timeout — return whatever we accumulated
         }
-        catch (Exception)
-        {
-            // Re-throw to let MCP handle the error
-            throw;
-        }
+
+        return events;
     }
 
     /// <summary>
