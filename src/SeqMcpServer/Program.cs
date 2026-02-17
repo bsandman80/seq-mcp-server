@@ -43,57 +43,20 @@ if (args.Length > 0)
 }
 
 // Load environment variables from .env file if it exists
-// Try multiple strategies to find the .env file
+// Only check current directory and executable directory to avoid loading untrusted files
 string? envPath = null;
 
-// Strategy 1: Check current directory
-if (File.Exists(".env"))
+var cwdEnv = Path.GetFullPath(".env");
+if (File.Exists(cwdEnv))
 {
-    envPath = Path.GetFullPath(".env");
+    envPath = cwdEnv;
 }
-// Strategy 2: Walk up from current directory to find .env
 else
 {
-    var currentDir = new DirectoryInfo(Directory.GetCurrentDirectory());
-    while (currentDir != null && envPath == null)
+    var exeEnv = Path.Combine(AppContext.BaseDirectory, ".env");
+    if (File.Exists(exeEnv))
     {
-        var possibleEnvPath = Path.Combine(currentDir.FullName, ".env");
-        if (File.Exists(possibleEnvPath))
-        {
-            envPath = possibleEnvPath;
-            break;
-        }
-        
-        // Stop if we find a .sln file (we've reached the solution root)
-        if (currentDir.GetFiles("*.sln").Length != 0)
-        {
-            break;
-        }
-        
-        currentDir = currentDir.Parent;
-    }
-}
-
-// Strategy 3: Check common locations relative to the executable
-if (envPath == null)
-{
-    var baseDir = AppContext.BaseDirectory;
-    var possiblePaths = new[]
-    {
-        Path.Combine(baseDir, ".env"),
-        Path.Combine(baseDir, "..", "..", "..", ".env"),
-        Path.Combine(baseDir, "..", "..", "..", "..", ".env"),
-        Path.Combine(baseDir, "..", "..", "..", "..", "..", ".env")
-    };
-    
-    foreach (var path in possiblePaths)
-    {
-        var fullPath = Path.GetFullPath(path);
-        if (File.Exists(fullPath))
-        {
-            envPath = fullPath;
-            break;
-        }
+        envPath = exeEnv;
     }
 }
 
